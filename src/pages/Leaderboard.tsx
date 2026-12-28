@@ -19,6 +19,7 @@ import {
   LEAGUE_ICONS,
   LEAGUE_LABELS,
   LEAGUES,
+  TIER_NAMES,
   type CheckResult,
   type League,
   type RankedEntry,
@@ -60,6 +61,7 @@ function RowView({ entry, me }: { entry: RankedEntry; me: boolean }) {
   const label =
     `Rank ${entry.rank}${me ? " (you)" : ""}: ${entry.name || entry.displayLogin} (@${entry.displayLogin}), ` +
     `${details.join(", ")}. Opens GitHub profile.`;
+  const hiddenTitle = entry.badges.slice(3).map((b) => `${TIER_NAMES[b.tier]} · ${b.label}`).join("\n");
   return (
     <li>
       <a
@@ -94,9 +96,11 @@ function RowView({ entry, me }: { entry: RankedEntry; me: boolean }) {
         {entry.badges.length > 0 ? (
           <span className="lb-row__badges" aria-hidden>
             {entry.badges.slice(0, 3).map((b) => (
-              <Medal key={b.id} id={b.id} icon={b.icon} tier={b.tier} size={30} />
+              <span key={b.id} className="lb-row__patch" title={`${TIER_NAMES[b.tier]} · ${b.label}`}>
+                <Medal id={b.id} icon={b.icon} tier={b.tier} size={30} />
+              </span>
             ))}
-            {entry.badges.length > 3 && <span className="lb-row__more">+{entry.badges.length - 3}</span>}
+            {entry.badges.length > 3 && <span className="lb-row__more" title={hiddenTitle}>+{entry.badges.length - 3}</span>}
           </span>
         ) : (
           <span className="lb-row__badges" aria-hidden />
