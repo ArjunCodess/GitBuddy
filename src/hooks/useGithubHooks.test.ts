@@ -15,7 +15,7 @@ vi.mock("../lib/github", async () => {
     fetchProfile: vi.fn(async () => ({ user: { login: "octocat" } })),
     fetchEvents: vi.fn(async () => []),
     fetchRepoInsights: vi.fn(async () => ({ repo: { name: "hello" } })),
-    searchRepositories: vi.fn(async (query: string) => ({ items: [{ name: query }], total: 1 })),
+    searchRepositories: vi.fn(async (query: string) => ({ items: [{ full_name: query }], total: 1 })),
     searchIssues: vi.fn(async () => ({ items: [], total: 0 })),
     fetchContributions: vi.fn(async () => ({ items: [] })),
     fetchCollaboration: vi.fn(async () => ({ items: [] })),
@@ -108,10 +108,10 @@ describe("GitHub query hooks", () => {
       wrapper: wrapper(),
       initialProps: { query: "react" as string | null },
     });
-    await waitFor(() => expect(result.current.data?.items[0]?.name).toBe("react"));
+    await waitFor(() => expect(result.current.data?.items[0]?.full_name).toBe("react"));
     vi.mocked(searchRepositories).mockImplementationOnce(() => new Promise(() => undefined));
     rerender({ query: "vue" });
-    expect(result.current.data?.items[0]?.name).toBe("react");
+    expect(result.current.data?.items[0]?.full_name).toBe("react");
     expect(result.current.isPlaceholderData).toBe(true);
   });
 });
