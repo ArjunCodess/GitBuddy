@@ -61,6 +61,7 @@ describe("GitHub query hooks", () => {
       wrapper: wrapper(),
       initialProps: { username: "" },
     });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(fetchProfile).not.toHaveBeenCalled();
     rerender({ username: "https://github.com/OctoCat" });
     await waitFor(() => expect(fetchProfile).toHaveBeenCalledTimes(1));
@@ -69,23 +70,28 @@ describe("GitHub query hooks", () => {
 
   it("passes the token and rate-limit callback through to the fetcher", async () => {
     useAuthStore.setState({ token: "secret-token", devBypass: false });
-    const setRateLimit = vi.spyOn(useRateLimit.getState(), "setRateLimit");
+    useRateLimit.setState({ rateLimit: null });
     renderHook(() => useGithubProfile("octocat"), { wrapper: wrapper() });
     await waitFor(() => expect(fetchProfile).toHaveBeenCalledTimes(1));
     expect(fetchProfile).toHaveBeenCalledWith(
       "octocat",
-      expect.objectContaining({ token: "secret-token", onRateLimit: expect.any(Function) }),
+      expect.objectContaining({ token: "secret-token" }),
     );
-    setRateLimit.mockRestore();
+    const onRateLimit = vi.mocked(fetchProfile).mock.calls[0][1]?.onRateLimit;
+    expect(onRateLimit).toBe(useRateLimit.getState().setRateLimit);
+    onRateLimit?.({ limit: 60, remaining: 1, resetAt: 0 });
+    expect(useRateLimit.getState().rateLimit?.remaining).toBe(1);
   });
 
   it("gates events, repo insights, search, contributions, and collaboration on empty input", async () => {
     renderHook(() => useGithubEvents(""), { wrapper: wrapper() });
     renderHook(() => useRepoInsights(null, "hello"), { wrapper: wrapper() });
+    renderHook(() => useRepoInsights("octocat", null), { wrapper: wrapper() });
     renderHook(() => useRepoSearch(null, "stars"), { wrapper: wrapper() });
     renderHook(() => useIssueSearch(null), { wrapper: wrapper() });
     renderHook(() => useContributions(null), { wrapper: wrapper() });
     renderHook(() => useCollaboration(null), { wrapper: wrapper() });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(fetchEvents).not.toHaveBeenCalled();
     expect(fetchRepoInsights).not.toHaveBeenCalled();
     expect(searchRepositories).not.toHaveBeenCalled();
@@ -93,14 +99,25 @@ describe("GitHub query hooks", () => {
     expect(fetchContributions).not.toHaveBeenCalled();
     expect(fetchCollaboration).not.toHaveBeenCalled();
 
+    useAuthStore.setState({ token: "secret-token", devBypass: false });
     renderHook(() => useGithubEvents("octocat"), { wrapper: wrapper() });
     renderHook(() => useRepoInsights("octocat", "hello"), { wrapper: wrapper() });
+    renderHook(() => useRepoSearch("react", "stars"), { wrapper: wrapper() });
+    renderHook(() => useIssueSearch("is:issue label:bug"), { wrapper: wrapper() });
     renderHook(() => useContributions("octocat"), { wrapper: wrapper() });
     renderHook(() => useCollaboration("octocat"), { wrapper: wrapper() });
     await waitFor(() => expect(fetchEvents).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(fetchRepoInsights).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(searchRepositories).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(searchIssues).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(fetchContributions).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(fetchCollaboration).toHaveBeenCalledTimes(1));
+    expect(searchRepositories).toHaveBeenCalledWith("react", "stars", expect.objectContaining({ token: "secret-token" }));
+    expect(searchIssues).toHaveBeenCalledWith(
+      "is:issue label:bug",
+      expect.objectContaining({ token: "secret-token" }),
+      expect.anything(),
+    );
   });
 
   it("keeps previous search results while a new query loads", async () => {
